@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Kurir Senja — Meshy Z-Axis Awards (Gaming)</title>
+<style>
+  :root { --ink:#2a1a2e; --accent:#ffb703; --accent2:#ff7e3d; --danger:#ef476f; }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#3a2a55; font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif; color:var(--ink); }
+  #app { position:fixed; inset:0; }
+  canvas { display:block; width:100%; height:100%; touch-action:none; }
+
+  /* ---------- HUD ---------- */
+  #hud { position:absolute; inset:0; pointer-events:none; z-index:5; display:none; }
+  #hud.on { display:block; }
+  .hud-box { position:absolute; background:rgba(30,16,50,.55); color:#fff; border-radius:14px;
+    padding:8px 14px; backdrop-filter:blur(4px); border:1px solid rgba(255,255,255,.25);
+    font-weight:700; text-shadow:0 1px 2px rgba(0,0,0,.4); }
+  #hud-score { top:12px; left:12px; font-size:20px; }
+  #hud-score small { display:block; font-size:12px; opacity:.85; font-weight:600; }
+  #hud-timer { top:12px; left:50%; transform:translateX(-50%); font-size:28px; padding:6px 20px; }
+  #hud-timer.low { background:rgba(180,20,50,.75); animation:pulse .5s infinite alternate; }
+  @keyframes pulse { from { transform:translateX(-50%) scale(1);} to { transform:translateX(-50%) scale(1.08);} }
+  #hud-hearts { top:12px; right:12px; font-size:22px; letter-spacing:2px; }
+  #hud-objective { bottom:14px; left:50%; transform:translateX(-50%); font-size:15px; white-space:nowrap; max-width:92vw; overflow:hidden; text-overflow:ellipsis; }
+  #hud-boost { bottom:14px; right:12px; font-size:13px; opacity:.9; }
+  @media (max-width: 600px) {
+    #hud-boost { display:none; }
+    #hud-timer { font-size:22px; }
+    #hud-score { font-size:16px; }
+    #hud-objective { font-size:13px; bottom:110px; }
+  }
+  #hud-boost .bar { display:block; width:110px; height:8px; background:rgba(255,255,255,.3); border-radius:4px; margin-top:4px; overflow:hidden; }
+  #hud-boost .fill { height:100%; width:100%; background:var(--accent); border-radius:4px; }
+  #obj-arrow { position:absolute; width:44px; height:44px; margin:-22px 0 0 -22px; display:none;
+    align-items:center; justify-content:center; font-size:30px; color:var(--accent);
+    text-shadow:0 0 8px rgba(255,183,3,.9), 0 2px 3px rgba(0,0,0,.5); }
+  #toast { position:absolute; top:76px; left:50%; transform:translateX(-50%); font-size:22px; font-weight:800;
+    color:#fff; text-shadow:0 2px 8px rgba(0,0,0,.6); opacity:0; transition:opacity .25s; white-space:nowrap; }
+  .pop { position:absolute; font-size:22px; font-weight:900; color:#ffe66d; pointer-events:none;
+    text-shadow:0 2px 4px rgba(0,0,0,.6); animation:rise 1s ease-out forwards; z-index:6; }
+  @keyframes rise { from { opacity:1; transform:translate(-50%,0) scale(1);} to { opacity:0; transform:translate(-50%,-60px) scale(1.25);} }
+  #vignette { position:absolute; inset:0; pointer-events:none; z-index:4; opacity:0;
+    background:radial-gradient(ellipse at center, transparent 55%, rgba(220,20,50,.55) 100%);
+    transition:opacity .15s; }
+  #vignette.on { opacity:1; }
+
+  /* ---------- Screens ---------- */
+  .screen { position:absolute; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; text-align:center; padding:20px; background:linear-gradient(180deg, rgba(50,25,70,.55), rgba(20,10,40,.82));
+    color:#fff; }
+  .screen.hidden { display:none; }
+  .screen h1 { font-size:clamp(34px,7vw,64px); letter-spacing:1px; text-shadow:0 4px 0 rgba(0,0,0,.25); }
+  .screen h1 .senja { color:var(--accent); }
+  .screen h2 { font-size:clamp(26px,5vw,44px); }
+  .screen p { max-width:560px; font-size:clamp(14px,2.4vw,18px); line-height:1.55; margin:12px 0; opacity:.95; }
+  .screen .keys { font-size:14px; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.3);
+    border-radius:12px; padding:10px 16px; margin:8px 0 4px; line-height:1.9; }
+  .screen .keys b { background:rgba(255,255,255,.25); border-radius:6px; padding:1px 8px; }
+  .btn { pointer-events:auto; cursor:pointer; border:none; border-radius:999px; padding:14px 38px;
+    font-size:20px; font-weight:800; font-family:inherit; color:#3a2400; background:var(--accent);
+    box-shadow:0 5px 0 #c78d00, 0 8px 18px rgba(0,0,0,.35); margin-top:18px; transition:transform .08s; }
+  .btn:hover { transform:translateY(-2px) scale(1.03); }
+  .btn:active { transform:translateY(3px); box-shadow:0 2px 0 #c78d00; }
+  .btn.secondary { background:#e8f1ff; color:var(--ink); box-shadow:0 5px 0 #9db6d6, 0 8px 18px rgba(0,0,0,.3); font-size:16px; padding:11px 28px; }
+  .best { margin-top:14px; font-size:15px; opacity:.9; }
+  .best b { color:var(--accent); }
+  .stat-row { display:flex; gap:26px; margin:10px 0 2px; flex-wrap:wrap; justify-content:center; }
+  .stat-row .stat { background:rgba(255,255,255,.14); border-radius:12px; padding:10px 18px; min-width:120px; }
+  .stat-row .stat small { display:block; font-size:12px; opacity:.8; letter-spacing:1px; }
+  .stat-row .stat b { font-size:26px; }
+  .credit { position:absolute; bottom:10px; font-size:12px; opacity:.65; }
+  #btn-pause, #btn-mute { position:absolute; top:64px; right:12px; z-index:7; pointer-events:auto; cursor:pointer;
+    width:42px; height:42px; border-radius:50%; border:1px solid rgba(255,255,255,.4);
+    background:rgba(30,16,50,.55); color:#fff; font-size:19px; display:none; align-items:center; justify-content:center; }
+  #btn-mute { top:114px; }
+  #btn-pause.on, #btn-mute.on { display:flex; }
+
+  /* ---------- Touch controls ---------- */
+  #touch { position:absolute; inset:0; z-index:6; display:none; pointer-events:none; }
+  #touch.on { display:block; }
+  #stick-zone { position:absolute; left:0; bottom:0; width:45%; height:55%; pointer-events:auto; }
+  #stick-base { position:absolute; width:110px; height:110px; border-radius:50%; border:2px solid rgba(255,255,255,.5);
+    background:rgba(255,255,255,.12); display:none; }
+  #stick-knob { position:absolute; width:52px; height:52px; border-radius:50%; background:rgba(255,255,255,.75); display:none; }
+  #btn-boost { position:absolute; right:22px; bottom:64px; width:84px; height:84px; border-radius:50%;
+    border:2px solid rgba(255,255,255,.6); background:rgba(255,183,3,.75); color:#3a2400; font-weight:900;
+    font-size:15px; pointer-events:auto; display:flex; align-items:center; justify-content:center; }
+  #btn-boost:active { background:var(--accent); }
+  #loading { position:absolute; inset:0; z-index:20; display:flex; align-items:center; justify-content:center;
+    background:#3a2a55; color:#fff; font-size:18px; font-weight:700; flex-direction:column; gap:10px; }
+  #loading.hidden { display:none; }
+  .spin { width:38px; height:38px; border:4px solid rgba(255,255,255,.35); border-top-color:#fff; border-radius:50%; animation:sp 1s linear infinite; }
+  @keyframes sp { to { transform:rotate(360deg);} }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="loading"><div class="spin"></div><div>Memuat desa…</div></div>
+
+  <div id="vignette"></div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-box" id="hud-score">SKOR 0<small>📦 Paket 0 / 6</small></div>
+    <div class="hud-box" id="hud-timer">🌇 2:30</div>
+    <div class="hud-box" id="hud-hearts">❤❤❤</div>
+    <div class="hud-box" id="hud-objective">Ambil paket di pos!</div>
+    <div class="hud-box" id="hud-boost">GENJOT [Shift / Spasi]<span class="bar"><span class="fill" id="boost-fill"></span></span></div>
+    <div id="obj-arrow">➤</div>
+    <div id="toast"></div>
+  </div>
+  <button id="btn-pause" title="Jeda (Esc)">⏸</button>
+  <button id="btn-mute" title="Bisukan (M)">🔊</button>
+
+  <!-- Touch controls -->
+  <div id="touch">
+    <div id="stick-zone"><div id="stick-base"></div><div id="stick-knob"></div></div>
+    <div id="btn-boost">GENJOT</div>
+  </div>
+
+  <!-- Menu -->
+  <div class="screen" id="screen-menu">
+    <h1><span class="senja">KURIR</span> SENJA</h1>
+    <p>Kayuh sepedamu keliling desa saat senja! Ambil <b>6 paket</b> di pos-pos,
+       antar ke <b>rumah-rumah</b> sebelum malam tiba. Hati-hati <b>lubang</b>,
+       <b>gerobak</b>, dan <b>ayam menyeberang</b>!</p>
+    <div class="keys">
+      <b>W A S D</b> / <b>← ↑ ↓ →</b> belok &amp; kayuh &nbsp;·&nbsp; <b>Shift</b> / <b>Spasi</b> genjot<br>
+      <b>Esc</b> jeda &nbsp;·&nbsp; <b>M</b> bisukan &nbsp;·&nbsp; 📱 sentuh: stik kiri untuk belok, tombol GENJOT
+    </div>
+    <button class="btn" id="btn-start">▶ &nbsp;MULAI ANTAR</button>
+    <div class="best" id="menu-best"></div>
+    <div class="credit">Karya orisinal Moonku AI · Aset 3D: Meshy AI + prosedural · Dibangun dengan three.js</div>
+  </div>
+
+  <!-- Pause -->
+  <div class="screen hidden" id="screen-pause">
+    <h2>⏸ Jeda</h2>
+    <p>Istirahat sebentar, kurir. Paketnya tidak ke mana-mana.</p>
+    <button class="btn" id="btn-resume">▶ &nbsp;LANJUT</button>
+    <button class="btn secondary" id="btn-quit-pause">Keluar ke menu</button>
+  </div>
+
+  <!-- Win -->
+  <div class="screen hidden" id="screen-win">
+    <h2>🎉 SEMUA PAKET TERKIRIM!</h2>
+    <p>Desa sudah gelap, tapi semua paket sampai tepat waktu. Kamu kurir senja tercepat!</p>
+    <div class="stat-row">
+      <div class="stat"><small>SKOR</small><b id="win-score">0</b></div>
+      <div class="stat"><small>SISA WAKTU</small><b id="win-time">0 dtk</b></div>
+      <div class="stat"><small>TERBAIK</small><b id="win-best">0</b></div>
+    </div>
+    <button class="btn" id="btn-again-win">↻ &nbsp;MAIN LAGI</button>
+    <button class="btn secondary" id="btn-menu-win">Menu</button>
+  </div>
+
+  <!-- Lose -->
+  <div class="screen hidden" id="screen-lose">
+    <h2 id="lose-title">🌙 MALAM TIBA</h2>
+    <p id="lose-text">Waktu habis sebelum semua paket terkirim.</p>
+    <div class="stat-row">
+      <div class="stat"><small>SKOR</small><b id="lose-score">0</b></div>
+      <div class="stat"><small>PAKET</small><b id="lose-parcels">0 / 6</b></div>
+      <div class="stat"><small>TERBAIK</small><b id="lose-best">0</b></div>
+    </div>
+    <button class="btn" id="btn-again-lose">↻ &nbsp;COBA LAGI</button>
+    <button class="btn secondary" id="btn-menu-lose">Menu</button>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three.module.js",
+  "three/addons/": "./vendor/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+/* =====================================================================================
+   KURIR SENJA — game kurir sepeda di desa Indonesia saat senja
+   Track: Meshy Z-Axis Awards — Gaming. Karya orisinal, tanpa karakter/merek pihak ketiga.
+   three.js r187 (vendored lokal, tanpa CDN). Single-file game (index.html).
+   ===================================================================================== */
+
+// ---------- Constants ----------
+const TIME_LIMIT = 150;         // detik sampai malam tiba
+const PACKAGE_TOTAL = 6;
+const MAX_HEARTS = 3;
+const CRUISE_SPEED = 8, PEDAL_SPEED = 13, BOOST_SPEED = 19, MIN_SPEED = 3;
+const TURN_RATE = 2.1;
+const GROUND_R = 68;            // batas desa (jari-jari playable)
+const PICKUP_POINTS = 100, DELIVERY_POINTS = 300, TIME_BONUS_PER_SEC = 10;
+const HOUSE_COLORS = [0xe63946, 0x2a9d8f, 0xe9c46a, 0x6a4c93, 0x457b9d, 0xf4a261];
+const HOUSE_NAMES = ['Merah', 'Hijau', 'Kuning', 'Ungu', 'Biru', 'Oranye'];
+
+// ---------- State ----------
+const S = {
+  mode: 'menu',           // menu | playing | paused | won | lost
+  score: 0, delivered: 0, carried: 0, hearts: MAX_HEARTS, timeLeft: TIME_LIMIT,
+  yaw: 0, speed: 0, boost: 1.0,
+  boosting: false, invulnUntil: 0, hitStopUntil: 0, trauma: 0,
+  best: +(localStorage.getItem('kurirSenjaBest') || 0),
+  muted: localStorage.getItem('kurirSenjaMuted') === '1',
+  elapsed: 0,
+};
+
+// ---------- Renderer / scene / camera ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+document.getElementById('app').prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x6b4a7a, 70, 200);
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 500);
+camera.position.set(0, 10, 70);
+
+// Sky dome — senja: ungu di atas, oranye di cakrawala, emas di bawah
+{
+  const skyGeo = new THREE.SphereGeometry(400, 24, 16);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { top: { value: new THREE.Color(0x2b2a5e) }, mid: { value: new THREE.Color(0xff7e3d) }, bot: { value: new THREE.Color(0xffd166) } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `varying vec3 vP; uniform vec3 top, mid, bot;
+      void main(){ float h = normalize(vP).y; vec3 c = h > 0.10 ? mix(mid, top, smoothstep(0.10, 0.55, h)) : mix(bot, mid, smoothstep(-0.20, 0.10, h));
+      gl_FragColor = vec4(c, 1.0); }`,
+  });
+  scene.add(new THREE.Mesh(skyGeo, skyMat));
+}
+
+// Lights — matahari rendah yang hangat + isi ungu
+scene.add(new THREE.HemisphereLight(0x8a6ab0, 0x3a2a1a, 0.85));
+const sun = new THREE.DirectionalLight(0xffb36b, 2.4);
+sun.position.set(60, 26, -45);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { near: 5, far: 220, left: -80, right: 80, top: 80, bottom: -80 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
+scene.add(sun); scene.add(sun.target);
+
+// Matahari terbenam (cakram bercahaya di cakrawala) + bintang yang muncul belakangan
+const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(9, 32),
+  new THREE.MeshBasicMaterial({ color: 0xffdf80, fog: false, transparent: true, opacity: 0.95 }));
+sunDisc.position.set(120, 14, -260); sunDisc.lookAt(0, 14, 0);
+scene.add(sunDisc);
+const starGeo = new THREE.BufferGeometry();
+{
+  const n = 220, arr = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, e = 0.25 + Math.random() * 1.1, r = 380;
+    arr[i * 3] = Math.cos(a) * Math.cos(e) * r; arr[i * 3 + 1] = Math.sin(e) * r; arr[i * 3 + 2] = Math.sin(a) * Math.cos(e) * r;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+}
+const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, transparent: true, opacity: 0, depthWrite: false });
+scene.add(new THREE.Points(starGeo, starMat));
+
+// ---------- Ground, roads, rice fields ----------
+const groundMat = new THREE.MeshStandardMaterial({ color: 0x5a7a3a, roughness: 1, flatShading: true });
+const ground = new THREE.Mesh(new THREE.CircleGeometry(180, 48), groundMat);
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
+scene.add(ground);
+
+// Jalan utama (tanah, sepanjang Z) + jalan silang (sepanjang X)
+const roadMat = new THREE.MeshStandardMaterial({ color: 0x9a7b4f, roughness: 1 });
+const roadMat2 = new THREE.MeshStandardMaterial({ color: 0x8a6b45, roughness: 1 });
+function flatBox(w, d, x, z, mat, y = 0.02) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), mat);
+  m.position.set(x, y, z); m.receiveShadow = true; scene.add(m); return m;
+}
+flatBox(7, 150, 0, 0, roadMat);          // jalan utama
+flatBox(150, 6, 0, 0, roadMat2);         // jalan silang
+// Garis tengah jalan utama (putus-putus, cat putih pudar)
+const lineMat = new THREE.MeshStandardMaterial({ color: 0xe8e0cc, roughness: 1 });
+for (let z = -70; z <= 70; z += 8) flatBox(0.35, 3.4, 0, z, lineMat, 0.06);
+
+// Sawah: petak hijau dengan rumpun padi (instanced cones)
+const fieldMat = new THREE.MeshStandardMaterial({ color: 0x4c8a3f, roughness: 1, flatShading: true });
+for (const [fx, fz, fw, fd] of [[-32, -45, 26, 22], [30, -42, 26, 20], [-34, 42, 28, 22], [32, 44, 26, 20], [-30, 8, 18, 12]]) {
+  flatBox(fw, fd, fx, fz, fieldMat, 0.015);
+}
+{
+  const tuft = new THREE.ConeGeometry(0.28, 0.9, 5);
+  const tuftMat = new THREE.MeshStandardMaterial({ color: 0x7dc383, roughness: 1, flatShading: true });
+  const inst = new THREE.InstancedMesh(tuft, tuftMat, 420);
+  const dummy = new THREE.Object3D(); let idx = 0;
+  const fields = [[-32, -45, 26, 22], [30, -42, 26, 20], [-34, 42, 28, 22], [32, 44, 26, 20]];
+  for (const [fx, fz, fw, fd] of fields) {
+    for (let i = 0; i < 105 && idx < 420; i++) {
+      dummy.position.set(fx + (Math.random() - 0.5) * (fw - 2), 0.45, fz + (Math.random() - 0.5) * (fd - 2));
+      dummy.scale.setScalar(0.7 + Math.random() * 0.7);
+      dummy.updateMatrix(); inst.setMatrixAt(idx++, dummy.matrix);
+    }
+  }
+  inst.count = idx; inst.castShadow = false; inst.receiveShadow = true;
+  scene.add(inst);
+}
+
+// Soft radial glow texture: sprite halo tanpa kotak keras di langit senja.
+function makeGlowTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.35, 'rgba(255,255,255,0.5)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+const glowTex = makeGlowTexture();
+
+// ---------- Village: houses, trees, lamps, fences ----------
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 1, flatShading: true });
+const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f7d32, roughness: 0.9, flatShading: true });
+const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x558b2f, roughness: 0.9, flatShading: true });
+const wallMat = new THREE.MeshStandardMaterial({ color: 0xf5e6c8, roughness: 0.9 });
+const roofMat = new THREE.MeshStandardMaterial({ color: 0x8d3b2f, roughness: 0.9, flatShading: true });
+const houses = [];   // {x, z, color, name, targetIndex, group, marker, light}
+const HOUSE_SPOTS = [
+  { x: -13, z: -52 }, { x: 13, z: -40 }, { x: -13, z: -28 }, { x: 13, z: -16 },
+  { x: -13, z: 4 }, { x: 13, z: 18 }, { x: -13, z: 34 }, { x: 13, z: 48 },
+];
+function makeHouse(x, z, colorIdx) {
+  const g = new THREE.Group();
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(6, 3.4, 5), wallMat);
+  wall.position.y = 1.7; wall.castShadow = true; wall.receiveShadow = true; g.add(wall);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(4.9, 2.6, 4), roofMat);
+  roof.position.y = 4.7; roof.rotation.y = Math.PI / 4; roof.castShadow = true; g.add(roof);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.1, 0.15),
+    new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 1 }));
+  door.position.set(0, 1.05, 2.56); g.add(door);
+  // jendela bercahaya (lampu menyala saat senja)
+  const winMat = new THREE.MeshStandardMaterial({ color: 0xffe08a, emissive: 0xffb703, emissiveIntensity: 0.0 });
+  for (const sx of [-1.8, 1.8]) {
+    const w = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 0.12), winMat);
+    w.position.set(sx, 1.9, 2.56); g.add(w);
+  }
+  g.userData.winMat = winMat;
+  // penanda warna target: bendera + bola cahaya di atas atap
+  let marker = null, lamp = null;
+  if (colorIdx !== null) {
+    const col = HOUSE_COLORS[colorIdx];
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.4, 6),
+      new THREE.MeshStandardMaterial({ color: 0x444444, roughness: 0.8 }));
+    pole.position.set(2.6, 6.4, 0); g.add(pole);
+    const flag = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 0.06),
+      new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.5, side: THREE.DoubleSide }));
+    flag.position.set(3.35, 7.4, 0); g.add(flag);
+    marker = flag;
+    lamp = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10),
+      new THREE.MeshBasicMaterial({ color: col }));
+    lamp.position.set(0, 6.6, 0); g.add(lamp);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, transparent: true, opacity: 0.5, depthWrite: false }));
+    glow.scale.set(4, 4, 1); glow.position.copy(lamp.position); g.add(glow);
+    g.userData.glow = glow;
+  }
+  g.position.set(x, 0, z);
+  // hadap jalan (rumah di x<0 menghadap +X, di x>0 menghadap -X)
+  g.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2;
+  scene.add(g);
+  return { x, z, color: colorIdx, name: colorIdx !== null ? HOUSE_NAMES[colorIdx] : null, group: g, marker, lamp, winMat, delivered: false };
+}
+HOUSE_SPOTS.forEach((s, i) => {
+  const colorIdx = i < PACKAGE_TOTAL ? i : null;   // 6 rumah pertama = target antar
+  houses.push(makeHouse(s.x, s.z, colorIdx));
+});
+
+// Pohon kelapa + pohon biasa di sekeliling desa
+function makeTree(x, z, palm) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.35, 3.6, 8), trunkMat);
+  trunk.position.y = 1.8; trunk.castShadow = true; g.add(trunk);
+  if (palm) {
+    for (let i = 0; i < 6; i++) {
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.5, 3.2, 4), leafMat2);
+      const a = (i / 6) * Math.PI * 2;
+      leaf.position.set(Math.cos(a) * 1.1, 3.9, Math.sin(a) * 1.1);
+      leaf.rotation.set(Math.sin(a) * 1.1, 0, -Math.cos(a) * 1.1);
+      leaf.castShadow = true; g.add(leaf);
+    }
+    const nuts = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 8),
+      new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 1 }));
+    nuts.position.y = 3.5; g.add(nuts);
+  } else {
+    const c1 = new THREE.Mesh(new THREE.SphereGeometry(1.7, 10, 8), leafMat);
+    c1.position.y = 4.2; c1.castShadow = true; g.add(c1);
+    const c2 = new THREE.Mesh(new THREE.SphereGeometry(1.2, 10, 8), leafMat2);
+    c2.position.set(0.7, 5.2, 0.4); c2.castShadow = true; g.add(c2);
+  }
+  g.position.set(x, 0, z); scene.add(g); return g;
+}
+const treeSpots = [[-20, -60], [20, -58], [-24, -10], [24, -6], [-22, 26], [22, 58], [-8, -62], [10, 62], [-40, -30], [40, -28], [-42, 20], [42, 10], [-18, 60], [18, -48]];
+treeSpots.forEach(([x, z], i) => makeTree(x, z, i % 3 === 0));
+// Lampu jalan di sepanjang jalan utama
+const lampPosts = [];
+for (const z of [-60, -36, -12, 12, 36, 60]) {
+  for (const sx of [-4.2, 4.2]) {
+    const g = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 3.4, 8),
+      new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.7, metalness: 0.4 }));
+    pole.position.y = 1.7; pole.castShadow = true; g.add(pole);
+    const bulbMat = new THREE.MeshStandardMaterial({ color: 0xffe08a, emissive: 0xffc300, emissiveIntensity: 0.0 });
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), bulbMat);
+    bulb.position.y = 3.5; g.add(bulb);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffc300, transparent: true, opacity: 0, depthWrite: false }));
+    glow.scale.set(3, 3, 1); glow.position.y = 3.5; g.add(glow);
+    g.position.set(sx, 0, z); scene.add(g);
+    lampPosts.push({ bulbMat, glow });
+  }
+}
+
+// ---------- Pickup stalls (pos paket) ----------
+const pickups = [];  // {x, z, houseIndex, state: 0 pos | 1 dibawa | 2 terkirim, group}
+const PICKUP_SPOTS = [
+  { x: 0, z: 62 }, { x: -16, z: -8 }, { x: 16, z: 30 }, { x: -12, z: -46 },
+  { x: 12, z: -4 }, { x: -18, z: 44 },
+];
+function makePickup(x, z, houseIndex) {
+  const g = new THREE.Group();
+  // meja pos kecil + atap
+  const table = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, 1.4),
+    new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 1 }));
+  table.position.y = 0.45; table.castShadow = true; g.add(table);
+  const roofP = new THREE.Mesh(new THREE.ConeGeometry(2.0, 1.2, 4),
+    new THREE.MeshStandardMaterial({ color: 0x2a9d8f, roughness: 0.9, flatShading: true }));
+  roofP.position.y = 2.6; roofP.rotation.y = Math.PI / 4; roofP.castShadow = true; g.add(roofP);
+  for (const px of [-0.9, 0.9]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.0, 6), trunkMat);
+    post.position.set(px, 1.5, 0.55); g.add(post);
+    const post2 = post.clone(); post2.position.z = -0.55; g.add(post2);
+  }
+  // paket bercahaya di atas meja
+  const col = HOUSE_COLORS[houseIndex];
+  const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.85, 1.1),
+    new THREE.MeshStandardMaterial({ color: 0xffb703, emissive: 0xff9500, emissiveIntensity: 0.9, roughness: 0.4 }));
+  box.position.y = 1.35; box.castShadow = true; g.add(box);
+  const ribbon = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.9, 0.3),
+    new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.5, roughness: 0.5 }));
+  ribbon.position.y = 1.35; g.add(ribbon);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd166, transparent: true, opacity: 0.55, depthWrite: false }));
+  glow.scale.set(4.5, 4.5, 1); glow.position.y = 1.4; g.add(glow);
+  g.position.set(x, 0, z); scene.add(g);
+  return { x, z, houseIndex, state: 0, group: g, box, glow, baseY: 1.35 };
+}
+PICKUP_SPOTS.forEach((s, i) => pickups.push(makePickup(s.x, s.z, i)));
+
+// ---------- Obstacles: potholes, carts, chickens ----------
+// Lubang — tambalan gelap di jalan; tabrak dalam kecepatan tinggi = jatuh
+const potholes = [];
+const holeMat = new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 1 });
+for (const [x, z] of [[1.5, 50], [-1, 28], [2, 6], [-2, -14], [1, -34], [-1.5, -56]]) {
+  const h = new THREE.Mesh(new THREE.CircleGeometry(1.25, 18), holeMat);
+  h.rotation.x = -Math.PI / 2; h.position.set(x, 0.07, z); h.receiveShadow = true;
+  scene.add(h);
+  const rim = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.55, 18),
+    new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 1 }));
+  rim.rotation.x = -Math.PI / 2; rim.position.set(x, 0.07, z); scene.add(rim);
+  potholes.push({ x, z, r: 1.35 });
+}
+// Gerobak — melintas pelan di jalan silang
+const carts = [];
+const cartWood = new THREE.MeshStandardMaterial({ color: 0x7a5230, roughness: 1 });
+const cartHay = new THREE.MeshStandardMaterial({ color: 0xd9b36a, roughness: 1, flatShading: true });
+function makeCart(z, speed, x0) {
+  const g = new THREE.Group();
+  const bed = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.5, 1.6), cartWood);
+  bed.position.y = 0.85; bed.castShadow = true; g.add(bed);
+  const hay = new THREE.Mesh(new THREE.ConeGeometry(1.1, 1.3, 8), cartHay);
+  hay.position.y = 1.7; hay.castShadow = true; g.add(hay);
+  for (const sx of [-1.05, 1.05]) {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.16, 14), cartWood);
+    wheel.rotation.z = Math.PI / 2; wheel.position.set(sx, 0.55, 0); wheel.castShadow = true; g.add(wheel);
+  }
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 6), cartWood);
+  handle.rotation.x = Math.PI / 2.6; handle.position.set(0, 0.7, 1.4); g.add(handle);
+  g.position.set(x0, 0, z); scene.add(g);
+  return { group: g, z, speed, x: x0 };
+}
+carts.push(makeCart(-20, 2.4, -50), makeCart(10, -2.8, 45), makeCart(40, 2.1, -30));
+// Ayam — berkeliaran menyeberang jalan
+const chickens = [];
+const chickBodyMat = new THREE.MeshStandardMaterial({ color: 0xf5f0e6, roughness: 1, flatShading: true });
+const chickCombMat = new THREE.MeshStandardMaterial({ color: 0xd94f3d, roughness: 0.8 });
+function makeChicken(x, z) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), chickBodyMat);
+  body.scale.set(1, 0.9, 1.3); body.position.y = 0.5; body.castShadow = true; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), chickBodyMat);
+  head.position.set(0, 0.95, -0.4); g.add(head);
+  const comb = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.25, 6), chickCombMat);
+  comb.position.set(0, 1.2, -0.4); g.add(comb);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.25, 6),
+    new THREE.MeshStandardMaterial({ color: 0xff8c42, roughness: 0.8 }));
+  beak.rotation.x = -Math.PI / 2; beak.position.set(0, 0.92, -0.65); g.add(beak);
+  const wingMat = new THREE.MeshStandardMaterial({ color: 0xe0d6c0, roughness: 1, side: THREE.DoubleSide });
+  const wL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.4, 0.5), wingMat);
+  wL.position.set(-0.42, 0.55, 0); g.add(wL);
+  const wR = wL.clone(); wR.position.x = 0.42; g.add(wR);
+  g.userData = { wL, wR, body, flying: 0 };
+  g.position.set(x, 0, z); scene.add(g);
+  return { group: g, x, z, heading: Math.random() * Math.PI * 2, speed: 1.1 + Math.random() * 0.8, retarget: 0, flying: 0, vx: 0, vz: 0, vy: 0 };
+}
+for (const [x, z] of [[-2, 20], [3, -6], [-3, -30], [2, 44], [0, -48]]) chickens.push(makeChicken(x, z));
+
+// ---------- The courier — bicycle + rider (procedural; swapped for GLB when available) ----------
+const bike = new THREE.Group();
+let wheelF, wheelR, crankL, crankR, legL, legR, armL, armR, riderTorso, riderHead;
+const BIKE_FORWARD = -1; // model faces -Z when yaw = 0
+{
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x2ec4b6, roughness: 0.4, metalness: 0.35 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x222831, roughness: 0.6, metalness: 0.2 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xc68863, roughness: 0.7 });
+  const shirtMat = new THREE.MeshStandardMaterial({ color: 0xff7e3d, roughness: 0.8 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x2b3a55, roughness: 0.9 });
+  const basketMat = new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.9 });
+  const parcelMat = new THREE.MeshStandardMaterial({ color: 0xffb703, emissive: 0xff9500, emissiveIntensity: 0.7, roughness: 0.4 });
+
+  function tube(p1, p2, r, mat) {
+    const a = new THREE.Vector3(...p1), b = new THREE.Vector3(...p2);
+    const len = a.distanceTo(b);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8), mat);
+    m.position.copy(a).lerp(b, 0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+    m.castShadow = true; bike.add(m); return m;
+  }
+  // wheels (torus + spokes + hub), spin around X
+  function makeWheel(z) {
+    const g = new THREE.Group();
+    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.07, 10, 22), tireMat);
+    tire.rotation.y = Math.PI / 2; tire.castShadow = true; g.add(tire);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.025, 6, 20),
+      new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.3, metalness: 0.7 }));
+    rim.rotation.y = Math.PI / 2; g.add(rim);
+    for (let i = 0; i < 3; i++) {
+      const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.94, 4),
+        new THREE.MeshStandardMaterial({ color: 0xaaaaaa, metalness: 0.6, roughness: 0.4 }));
+      sp.rotation.x = (i / 3) * Math.PI; g.add(sp);
+    }
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.12, 8), darkMat);
+    hub.rotation.z = Math.PI / 2; g.add(hub);
+    g.position.set(0, 0.55, z); bike.add(g); return g;
+  }
+  wheelR = makeWheel(0.55); wheelF = makeWheel(-0.55);
+  // frame tubes: bottom bracket (0,0.55,0.05) — head tube (0,1.0,-0.5) — seat (0,1.05,0.35)
+  tube([0, 0.55, 0.05], [0, 1.0, -0.5], 0.045, frameMat);      // down tube
+  tube([0, 0.55, 0.05], [0, 1.05, 0.35], 0.045, frameMat);     // seat tube
+  tube([0, 1.05, 0.35], [0, 1.0, -0.5], 0.04, frameMat);       // top tube
+  tube([0, 0.55, 0.55], [0, 0.55, 0.05], 0.035, frameMat);     // chain stay
+  tube([0, 1.0, -0.5], [0, 0.55, -0.55], 0.04, frameMat);      // fork
+  tube([0, 1.05, 0.35], [0, 0.55, 0.55], 0.035, frameMat);     // seat stay
+  // saddle + handlebar
+  const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.42), darkMat);
+  saddle.position.set(0, 1.1, 0.38); saddle.castShadow = true; bike.add(saddle);
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 8), darkMat);
+  bar.rotation.z = Math.PI / 2; bar.position.set(0, 1.08, -0.55); bike.add(bar);
+  // front basket with a parcel
+  const basket = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.35, 0.4), basketMat);
+  basket.position.set(0, 0.85, -0.78); basket.castShadow = true; bike.add(basket);
+  const bp = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.28, 0.3), parcelMat);
+  bp.position.set(0, 1.12, -0.78); bp.castShadow = true; bike.add(bp);
+  // rear rack box
+  const rack = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.45),
+    new THREE.MeshStandardMaterial({ color: 0x6a4c93, roughness: 0.8 }));
+  rack.position.set(0, 0.82, 0.62); rack.castShadow = true; bike.add(rack);
+  // crank + pedals (rotate with pedalling)
+  const crankC = new THREE.Group(); crankC.position.set(0, 0.55, 0.05); bike.add(crankC);
+  const crankDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.05, 14), darkMat);
+  crankDisc.rotation.z = Math.PI / 2; crankC.add(crankDisc);
+  function makeCrank(side) {
+    const arm = new THREE.Group();
+    const barA = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.34, 0.04), darkMat);
+    barA.position.y = -0.17; arm.add(barA);
+    const pedal = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.1), darkMat);
+    pedal.position.y = -0.34; arm.add(pedal);
+    arm.position.x = 0.12 * side; crankC.add(arm); return arm;
+  }
+  crankL = makeCrank(-1); crankR = makeCrank(1);
+  // rider: torso leaning forward, head with cap, arms to bar, legs to pedals
+  riderTorso = new THREE.Group(); bike.add(riderTorso);
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.62, 0.34), shirtMat);
+  torso.position.set(0, 1.42, 0.28); torso.rotation.x = 0.35; torso.castShadow = true; riderTorso.add(torso);
+  riderHead = new THREE.Group(); riderHead.position.set(0, 1.82, 0.08); riderTorso.add(riderHead);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 12), skinMat);
+  head.castShadow = true; riderHead.add(head);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.1, 12),
+    new THREE.MeshStandardMaterial({ color: 0x2a9d8f, roughness: 0.7 }));
+  cap.position.y = 0.16; riderHead.add(cap);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 12),
+    new THREE.MeshStandardMaterial({ color: 0x2a9d8f, roughness: 0.7 }));
+  brim.position.set(0, 0.12, -0.16); riderHead.add(brim);
+  // arms: shoulder -> grip (single stretched cylinder each, re-aimed per frame is overkill;
+  // fixed lean pose reads fine at chase-cam distance)
+  function limb(p1, p2, r, mat) {
+    const a = new THREE.Vector3(...p1), b = new THREE.Vector3(...p2);
+    const len = a.distanceTo(b);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.85, len, 8), mat);
+    m.position.copy(a).lerp(b, 0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+    m.castShadow = true; bike.add(m); return m;
+  }
+  armL = limb([-0.24, 1.55, 0.2], [-0.28, 1.08, -0.55], 0.07, shirtMat);
+  armR = limb([0.24, 1.55, 0.2], [0.28, 1.08, -0.55], 0.07, shirtMat);
+  // legs: hip -> pedal, re-aimed every frame to follow the crank
+  legL = limb([-0.14, 1.28, 0.3], [-0.12, 0.21, 0.05], 0.085, pantsMat);
+  legR = limb([0.14, 1.28, 0.3], [0.12, 0.89, 0.05], 0.085, pantsMat);
+  bike.userData = { limb, pantsMat };
+  bike.position.set(0, 0, 62);
+  scene.add(bike);
+}
+// Re-aim a leg cylinder from hip to pedal point (pedalling animation)
+const _hip = new THREE.Vector3(), _ped = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+function aimLeg(leg, hipX, hipY, hipZ, pedX, pedY, pedZ) {
+  _hip.set(hipX, hipY, hipZ); _ped.set(pedX, pedY, pedZ);
+  const len = _hip.distanceTo(_ped);
+  leg.position.copy(_hip).lerp(_ped, 0.5);
+  leg.scale.y = len / leg.geometry.parameters.height;
+  leg.quaternion.setFromUnitVectors(_up, _ped.clone().sub(_hip).normalize());
+}
+
+/* =====================================================================================
+   ASSETS — Meshy GLB loading (with procedural fallback)
+   -------------------------------------------------------------------------------------
+   Put the Meshy-generated GLB here (exported from meshy.ai as .glb):
+     ./assets/hero.glb — the courier on his bicycle (replaces the procedural bike+rider)
+   If the file is missing or fails to load, the procedural model stays — the game never
+   breaks. The GLB is auto-scaled to the same footprint as its procedural stand-in.
+   MESHY_SWAP: generated 4 Des 2026 (credit queue) — see submission-pack.md.
+   ===================================================================================== */
+const gltfLoader = new GLTFLoader();
+async function glbExists(url) {
+  try { const r = await fetch(url, { method: 'HEAD' }); return r.ok; } catch { return false; }
+}
+function fitToSize(obj, targetSize) {
+  obj.position.set(0, 0, 0); obj.rotation.set(0, 0, 0); obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = new THREE.Vector3(); box.getSize(size);
+  const maxDim = Math.max(size.x, size.y, size.z) || 1;
+  obj.scale.multiplyScalar(targetSize / maxDim);
+  obj.updateMatrixWorld(true);
+  const box2 = new THREE.Box3().setFromObject(obj);
+  const c = new THREE.Vector3(); box2.getCenter(c);
+  obj.position.sub(c);
+  const wrapper = new THREE.Group();
+  wrapper.add(obj);
+  return wrapper;
+}
+// Meshy models face +Z in their file; our bike rides toward -Z, so turn it around.
+// VERIFY VISUALLY when the model arrives (4 Des): chase cam must show the rider's back.
+const HERO_YAW_FIX = Math.PI;
+async function tryLoadGLB(url, targetSize) {
+  if (!(await glbExists(url))) return null;
+  try {
+    const gltf = await gltfLoader.loadAsync(url);
+    gltf.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    return fitToSize(gltf.scene, targetSize);
+  } catch (e) { console.warn('GLB failed, keeping procedural:', url, e.message); return null; }
+}
+async function loadMeshyAssets() {
+  const hero = await tryLoadGLB('./assets/hero.glb', 2.4);
+  if (hero) {
+    bike.children.slice().forEach((c) => { c.visible = false; });
+    hero.rotation.y = HERO_YAW_FIX;
+    bike.add(hero);
+    bike.userData.glbHero = true;
+    console.log('[assets] hero.glb loaded (Meshy)');
+  }
+}
+loadMeshyAssets();
+
+// ---------- Particles: wheel dust + pickup sparks + fireflies ----------
+const P_MAX = 240;
+const pGeo = new THREE.BufferGeometry();
+const pPos = new Float32Array(P_MAX * 3);
+const pCol = new Float32Array(P_MAX * 3);
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+const pMat = new THREE.PointsMaterial({ size: 0.4, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false, map: glowTex, alphaTest: 0.01 });
+const points = new THREE.Points(pGeo, pMat);
+points.frustumCulled = false;
+scene.add(points);
+const parts = [];
+for (let i = 0; i < P_MAX; i++) { parts.push({ life: 0, vx: 0, vy: 0, vz: 0, grav: 6 }); pPos[i * 3 + 1] = -999; }
+let pCursor = 0;
+function spawnBurst(pos, colorHex, n, speed, grav = 6) {
+  const c = new THREE.Color(colorHex);
+  for (let k = 0; k < n; k++) {
+    const i = pCursor; pCursor = (pCursor + 1) % P_MAX;
+    const p = parts[i]; p.life = 0.6 + Math.random() * 0.5; p.grav = grav;
+    pPos[i * 3] = pos.x; pPos[i * 3 + 1] = pos.y; pPos[i * 3 + 2] = pos.z;
+    const a = Math.random() * Math.PI * 2, b = Math.random() * Math.PI - Math.PI / 2;
+    p.vx = Math.cos(a) * Math.cos(b) * speed * (0.5 + Math.random());
+    p.vy = Math.sin(b) * speed * (0.5 + Math.random()) + speed * 0.3;
+    p.vz = Math.sin(a) * Math.cos(b) * speed * (0.5 + Math.random());
+    pCol[i * 3] = c.r; pCol[i * 3 + 1] = c.g; pCol[i * 3 + 2] = c.b;
+  }
+  pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
+}
+function updateParticles(dt) {
+  for (let i = 0; i < P_MAX; i++) {
+    const p = parts[i]; if (p.life <= 0) continue;
+    p.life -= dt;
+    pPos[i * 3] += p.vx * dt; pPos[i * 3 + 1] += p.vy * dt; pPos[i * 3 + 2] += p.vz * dt;
+    p.vy -= p.grav * dt;
+    if (p.life <= 0) pPos[i * 3 + 1] = -999;
+  }
+  pGeo.attributes.position.needsUpdate = true;
+}
+// Fireflies — fade in as night approaches (last 45 s)
+const FF_N = 90;
+const ffGeo = new THREE.BufferGeometry();
+const ffPos = new Float32Array(FF_N * 3);
+const ffBase = [];
+for (let i = 0; i < FF_N; i++) {
+  const x = (Math.random() - 0.5) * 120, y = 0.5 + Math.random() * 3, z = (Math.random() - 0.5) * 120;
+  ffPos[i * 3] = x; ffPos[i * 3 + 1] = y; ffPos[i * 3 + 2] = z;
+  ffBase.push({ x, y, z, ph: Math.random() * Math.PI * 2, sp: 0.4 + Math.random() * 0.8 });
+}
+ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+const ffMat = new THREE.PointsMaterial({ color: 0xd8ff9e, size: 0.22, transparent: true, opacity: 0, depthWrite: false });
+const fireflies = new THREE.Points(ffGeo, ffMat);
+fireflies.frustumCulled = false;
+scene.add(fireflies);
+function updateFireflies(t, dt) {
+  const target = S.timeLeft < 45 ? Math.min(1, (45 - S.timeLeft) / 20) : 0;
+  ffMat.opacity += (target * 0.9 - ffMat.opacity) * Math.min(1, dt * 0.5);
+  if (ffMat.opacity < 0.02) return;
+  for (let i = 0; i < FF_N; i++) {
+    const b = ffBase[i];
+    ffPos[i * 3] = b.x + Math.sin(t * b.sp + b.ph) * 1.2;
+    ffPos[i * 3 + 1] = b.y + Math.sin(t * b.sp * 1.3 + b.ph * 2) * 0.5;
+    ffPos[i * 3 + 2] = b.z + Math.cos(t * b.sp * 0.8 + b.ph) * 1.2;
+  }
+  ffGeo.attributes.position.needsUpdate = true;
+}
+
+// ---------- Audio (WebAudio, synthesized — no external files) ----------
+let AC = null;
+function ensureAudio() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch { AC = null; }
+}
+function tone(freq, dur, { type = 'sine', gain = 0.15, slideTo = null, delay = 0 } = {}) {
+  if (!AC || S.muted) return;
+  const t0 = AC.currentTime + delay;
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t0);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  o.connect(g).connect(AC.destination); o.start(t0); o.stop(t0 + dur + 0.02);
+}
+function noiseBurst(dur = 0.25, gain = 0.25, freq = 900) {
+  if (!AC || S.muted) return;
+  const len = Math.floor(AC.sampleRate * dur);
+  const buf = AC.createBuffer(1, len, AC.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = AC.createBufferSource(); src.buffer = buf;
+  const g = AC.createGain(); g.gain.value = gain;
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq;
+  src.connect(f).connect(g).connect(AC.destination); src.start();
+}
+const sfx = {
+  click() { tone(620, 0.07, { type: 'triangle', gain: 0.12 }); },
+  bell() { tone(1568, 0.18, { type: 'sine', gain: 0.16 }); tone(2093, 0.25, { type: 'sine', gain: 0.14, delay: 0.12 }); },
+  pickup() { tone(880, 0.1, { type: 'sine', gain: 0.18 }); tone(1318, 0.16, { type: 'sine', gain: 0.16, delay: 0.07 }); },
+  deliver() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, { type: 'triangle', gain: 0.16, delay: i * 0.1 })); },
+  cluck() { for (let i = 0; i < 3; i++) tone(900 + Math.random() * 300, 0.07, { type: 'square', gain: 0.08, slideTo: 500, delay: i * 0.09 }); },
+  crash() { noiseBurst(0.3, 0.3, 700); tone(140, 0.3, { type: 'sawtooth', gain: 0.2, slideTo: 60 }); },
+  win() { [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => tone(f, 0.3, { type: 'triangle', gain: 0.16, delay: i * 0.11 })); },
+  lose() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.3, { type: 'sawtooth', gain: 0.12, delay: i * 0.14 })); },
+};
+// Angin senja: noise loop pelan lewat filter — mulai saat permainan dimulai
+let windSrc = null, windGain = null;
+function windStart() {
+  if (!AC || windSrc) return;
+  const len = AC.sampleRate * 2;
+  const buf = AC.createBuffer(1, len, AC.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  windSrc = AC.createBufferSource(); windSrc.buffer = buf; windSrc.loop = true;
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 320;
+  windGain = AC.createGain(); windGain.gain.value = S.muted ? 0 : 0.02;
+  windSrc.connect(f).connect(windGain).connect(AC.destination); windSrc.start();
+}
+function windStop() { if (windSrc) { try { windSrc.stop(); } catch {} windSrc = null; windGain = null; } }
+
+// ---------- Input (keyboard + touch) ----------
+const keys = {};
+const touch = { active: false, dx: 0, dy: 0, boost: false };
+window.addEventListener('keydown', (e) => {
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
+  ensureAudio();
+  keys[e.key.toLowerCase()] = true;
+  if (e.key === 'Escape' || e.key.toLowerCase() === 'p') togglePause();
+  if (e.key.toLowerCase() === 'm') toggleMute();
+  if (e.key === 'Enter' && (S.mode === 'menu' || S.mode === 'won' || S.mode === 'lost')) startGame();
+});
+window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+const stickZone = document.getElementById('stick-zone');
+const stickBase = document.getElementById('stick-base');
+const stickKnob = document.getElementById('stick-knob');
+let stickId = null, stickCX = 0, stickCY = 0;
+function stickPos(t) {
+  const r = stickZone.getBoundingClientRect();
+  return { x: t.clientX - r.left, y: t.clientY - r.top };
+}
+stickZone.addEventListener('pointerdown', (e) => {
+  ensureAudio(); stickId = e.pointerId;
+  const p = stickPos(e); stickCX = p.x; stickCY = p.y;
+  stickBase.style.display = stickKnob.style.display = 'block';
+  stickBase.style.left = (p.x - 55) + 'px'; stickBase.style.top = (p.y - 55) + 'px';
+  stickKnob.style.left = (p.x - 26) + 'px'; stickKnob.style.top = (p.y - 26) + 'px';
+  try { stickZone.setPointerCapture(e.pointerId); } catch { /* pointer sintetis / browser lama */ }
+  touch.active = true;
+});
+stickZone.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== stickId) return;
+  const p = stickPos(e);
+  let dx = (p.x - stickCX) / 45, dy = (p.y - stickCY) / 45;
+  const len = Math.hypot(dx, dy); if (len > 1) { dx /= len; dy /= len; }
+  touch.dx = dx; touch.dy = dy;
+  stickKnob.style.left = (stickCX + dx * 45 - 26) + 'px';
+  stickKnob.style.top = (stickCY + dy * 45 - 26) + 'px';
+});
+function stickEnd(e) {
+  if (e.pointerId !== stickId) return;
+  stickId = null; touch.active = false; touch.dx = touch.dy = 0;
+  stickBase.style.display = stickKnob.style.display = 'none';
+}
+stickZone.addEventListener('pointerup', stickEnd);
+stickZone.addEventListener('pointercancel', stickEnd);
+const btnBoost = document.getElementById('btn-boost');
+btnBoost.addEventListener('pointerdown', (e) => { e.preventDefault(); ensureAudio(); touch.boost = true; });
+btnBoost.addEventListener('pointerup', () => { touch.boost = false; });
+btnBoost.addEventListener('pointerleave', () => { touch.boost = false; });
+if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+  document.getElementById('touch').classList.add('on');
+}
+
+// ---------- HUD helpers ----------
+const $ = (id) => document.getElementById(id);
+const hud = $('hud'), hudScore = $('hud-score'), hudTimer = $('hud-timer'), hudHearts = $('hud-hearts'),
+  hudObj = $('hud-objective'), toastEl = $('toast'), objArrow = $('obj-arrow'),
+  vignette = $('vignette'), boostFill = $('boost-fill');
+let toastTimer = null;
+function toast(msg, ms = 1600) {
+  toastEl.textContent = msg; toastEl.style.opacity = 1;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastEl.style.opacity = 0; }, ms);
+}
+function popAt(worldPos, text) {
+  const v = worldPos.clone().project(camera);
+  if (v.z > 1) return;
+  const el = document.createElement('div');
+  el.className = 'pop'; el.textContent = text;
+  el.style.left = ((v.x * 0.5 + 0.5) * window.innerWidth) + 'px';
+  el.style.top = ((-v.y * 0.5 + 0.5) * window.innerHeight) + 'px';
+  document.getElementById('app').appendChild(el);
+  setTimeout(() => el.remove(), 1050);
+}
+function fmtTime(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+function currentTarget() {
+  // Prioritas: rumah dari paket yang sedang dibawa (terdekat) — kalau tidak ada, pos paket terdekat
+  let best = null, bestD = 1e9;
+  for (const p of pickups) {
+    if (p.state !== 1) continue;
+    const h = houses[p.houseIndex];
+    const d = bike.position.distanceTo(new THREE.Vector3(h.x, 0, h.z));
+    if (d < bestD) { bestD = d; best = { kind: 'house', x: h.x, z: h.z, name: h.name, color: HOUSE_COLORS[p.houseIndex] }; }
+  }
+  if (best) return best;
+  for (const p of pickups) {
+    if (p.state !== 0) continue;
+    const d = Math.hypot(bike.position.x - p.x, bike.position.z - p.z);
+    if (d < bestD) { bestD = d; best = { kind: 'pickup', x: p.x, z: p.z, name: HOUSE_NAMES[p.houseIndex] }; }
+  }
+  return best;
+}
+function updateHUD() {
+  hudScore.innerHTML = `SKOR ${S.score}<small>📦 Paket ${S.delivered} / ${PACKAGE_TOTAL} · dibawa ${S.carried}</small>`;
+  hudTimer.textContent = '🌇 ' + fmtTime(S.timeLeft);
+  hudTimer.classList.toggle('low', S.timeLeft <= 30 && S.mode === 'playing');
+  hudHearts.textContent = '❤'.repeat(S.hearts) + '🖤'.repeat(MAX_HEARTS - S.hearts);
+  const t = currentTarget();
+  hudObj.textContent = !t ? 'Semua paket terkirim!'
+    : t.kind === 'pickup' ? `Ambil paket ${t.name} di pos!`
+    : `Antar paket ke rumah ${t.name}!`;
+  boostFill.style.width = Math.round(S.boost * 100) + '%';
+}
+// Panah penunjuk ke target: proyeksi ke layar, jepit di tepi, putar ke arahnya
+const _v = new THREE.Vector3();
+function updateArrow() {
+  const t = currentTarget();
+  if (!t || S.mode !== 'playing') { objArrow.style.display = 'none'; return; }
+  _v.set(t.x, 1.5, t.z).project(camera);
+  const behind = _v.z > 1;
+  let nx = _v.x, ny = _v.y;
+  if (behind) { nx = -nx; ny = -ny; }
+  const sx = (nx * 0.5 + 0.5) * window.innerWidth;
+  const sy = (-ny * 0.5 + 0.5) * window.innerHeight;
+  const onScreen = !behind && sx > 60 && sx < window.innerWidth - 60 && sy > 60 && sy < window.innerHeight - 60;
+  if (onScreen) { objArrow.style.display = 'none'; return; }
+  const cx = window.innerWidth / 2, cy = window.innerHeight / 2;
+  const dx = sx - cx, dy = sy - cy;
+  const ang = Math.atan2(dy, dx);
+  const rx = Math.max(50, Math.min(window.innerWidth - 50, cx + Math.cos(ang) * (Math.min(window.innerWidth, window.innerHeight) * 0.36)));
+  const ry = Math.max(70, Math.min(window.innerHeight - 70, cy + Math.sin(ang) * (Math.min(window.innerWidth, window.innerHeight) * 0.36)));
+  objArrow.style.display = 'flex';
+  objArrow.style.left = rx + 'px'; objArrow.style.top = ry + 'px';
+  objArrow.style.transform = `rotate(${ang}rad)`;
+}
+
+// ---------- Screens / state machine ----------
+const screens = { menu: $('screen-menu'), pause: $('screen-pause'), win: $('screen-win'), lose: $('screen-lose') };
+function showScreen(name) {
+  for (const k in screens) screens[k].classList.toggle('hidden', k !== name);
+  hud.classList.toggle('on', name === null || S.mode === 'playing' || S.mode === 'paused');
+  $('btn-pause').classList.toggle('on', S.mode === 'playing' || S.mode === 'paused');
+  $('btn-mute').classList.toggle('on', true);
+  if (name === 'menu') $('btn-start').focus();
+  if (name === 'win') $('btn-again-win').focus();
+  if (name === 'lose') $('btn-again-lose').focus();
+  if (name === 'pause') $('btn-resume').focus();
+}
+function setBest() {
+  if (S.score > S.best) { S.best = S.score; localStorage.setItem('kurirSenjaBest', String(S.best)); }
+  $('menu-best').innerHTML = S.best > 0 ? `Skor terbaik: <b>${S.best}</b>` : 'Belum ada pengiriman — jadilah kurir pertama!';
+}
+function resetWorld() {
+  for (const p of pickups) {
+    p.state = 0; p.group.visible = true; p.box.visible = true; p.glow.visible = true;
+  }
+  for (const h of houses) {
+    h.delivered = false;
+    if (h.lamp) h.lamp.visible = true;
+    if (h.group.userData.glow) h.group.userData.glow.visible = true;
+  }
+  for (const c of chickens) { c.flying = 0; c.group.visible = true; c.group.position.y = 0; }
+}
+function startGame() {
+  ensureAudio(); sfx.click();
+  S.mode = 'playing'; S.score = 0; S.delivered = 0; S.carried = 0; S.hearts = MAX_HEARTS;
+  S.timeLeft = TIME_LIMIT; S.elapsed = 0;
+  S.yaw = 0; S.speed = 0; S.boost = 1; S.invulnUntil = 0; S.trauma = 0;
+  bike.position.set(0, 0, 62); bike.rotation.set(0, 0, 0);
+  resetWorld();
+  showScreen(null); updateHUD();
+  windStart();
+  toast('Ambil 6 paket, antar ke rumahnya sebelum malam!');
+}
+function endGame(won, reason) {
+  S.mode = won ? 'won' : 'lost';
+  setBest(); windStop();
+  if (won) { sfx.win(); $('win-score').textContent = S.score; $('win-time').textContent = Math.ceil(S.timeLeft) + ' dtk'; $('win-best').textContent = S.best; showScreen('win'); }
+  else {
+    sfx.lose();
+    $('lose-title').textContent = reason === 'hearts' ? '💥 SEPEDAMU RUSAK!' : '🌙 MALAM TIBA';
+    $('lose-text').textContent = reason === 'hearts'
+      ? 'Terlalu banyak tabrakan — sepedamu butuh diperbaiki.'
+      : 'Waktu habis sebelum semua paket terkirim.';
+    $('lose-score').textContent = S.score; $('lose-parcels').textContent = `${S.delivered} / ${PACKAGE_TOTAL}`; $('lose-best').textContent = S.best;
+    showScreen('lose');
+  }
+  updateHUD();
+}
+function togglePause() {
+  if (S.mode === 'playing') { S.mode = 'paused'; showScreen('pause'); }
+  else if (S.mode === 'paused') { S.mode = 'playing'; showScreen(null); }
+}
+function toggleMute() {
+  S.muted = !S.muted;
+  localStorage.setItem('kurirSenjaMuted', S.muted ? '1' : '0');
+  $('btn-mute').textContent = S.muted ? '🔇' : '🔊';
+  if (windGain) windGain.gain.value = S.muted ? 0 : 0.02;
+}
+$('btn-start').addEventListener('click', startGame);
+$('btn-again-win').addEventListener('click', startGame);
+$('btn-again-lose').addEventListener('click', startGame);
+$('btn-resume').addEventListener('click', () => { sfx.click(); togglePause(); });
+$('btn-quit-pause').addEventListener('click', () => { sfx.click(); S.mode = 'menu'; windStop(); setBest(); showScreen('menu'); });
+$('btn-menu-win').addEventListener('click', () => { sfx.click(); S.mode = 'menu'; setBest(); showScreen('menu'); });
+$('btn-menu-lose').addEventListener('click', () => { sfx.click(); S.mode = 'menu'; setBest(); showScreen('menu'); });
+$('btn-pause').addEventListener('click', togglePause);
+$('btn-mute').addEventListener('click', toggleMute);
+if (S.muted) $('btn-mute').textContent = '🔇';
+
+// ---------- Game loop ----------
+const timer = new THREE.Timer();
+timer.connect(document);
+const camTarget = new THREE.Vector3();
+const camPos = new THREE.Vector3(0, 10, 70);
+let shakeT = 0, crankAngle = 0, dustAccum = 0;
+const _fwd = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _e = new THREE.Euler();
+const _tmpV = new THREE.Vector3();
+
+function forwardVec() {
+  _e.set(0, S.yaw, 0, 'YXZ');
+  _q.setFromEuler(_e);
+  return _fwd.set(0, 0, -1).applyQuaternion(_q);
+}
+function damageObstacle(kind, pos) {
+  const now = performance.now() / 1000;
+  if (now < S.invulnUntil || S.mode !== 'playing') return;
+  S.hearts -= 1; S.invulnUntil = now + 1.6;
+  S.trauma = Math.min(1, S.trauma + 0.65);
+  S.hitStopUntil = now + 0.09;
+  S.speed = Math.min(S.speed, 3);
+  spawnBurst(bike.position.clone().add(new THREE.Vector3(0, 1, 0)), 0xef476f, 26, 9);
+  sfx.crash();
+  vignette.classList.add('on');
+  setTimeout(() => vignette.classList.remove('on'), 350);
+  const msg = kind === 'hole' ? `🕳️ Lubang! Nyawa ${S.hearts}/${MAX_HEARTS}`
+    : kind === 'cart' ? `🛒 Menabrak gerobak! Nyawa ${S.hearts}/${MAX_HEARTS}`
+    : `🐔 Menabrak ayam! Nyawa ${S.hearts}/${MAX_HEARTS}`;
+  toast(S.hearts > 0 ? msg : '💥 Tabrakan!', 1200);
+  updateHUD();
+  if (S.hearts <= 0) endGame(false, 'hearts');
+}
+
+function update(dt, now) {
+  const t = now;
+  // --- animasi ambient (jalan terus, bahkan di menu) ---
+  for (const p of pickups) {
+    if (p.state !== 0) continue;
+    p.box.position.y = p.baseY + Math.sin(t * 1.8 + p.x) * 0.12;
+    p.box.rotation.y += dt * 0.9;
+    p.glow.material.opacity = 0.45 + Math.sin(t * 2.2 + p.x) * 0.15;
+  }
+  for (const h of houses) {
+    if (h.marker) h.marker.rotation.y = Math.sin(t * 1.2 + h.x) * 0.25;
+    if (h.lamp && !h.delivered) {
+      const s = 1 + Math.sin(t * 2.5 + h.z) * 0.12;
+      h.lamp.scale.setScalar(s);
+    }
+  }
+  for (const c of carts) {
+    c.x += c.speed * dt;
+    if (c.x > 62) c.x = -62; if (c.x < -62) c.x = 62;
+    c.group.position.x = c.x;
+    c.group.rotation.y = c.speed > 0 ? Math.PI / 2 : -Math.PI / 2;
+  }
+  for (const ch of chickens) {
+    if (ch.flying > 0) {
+      ch.flying -= dt;
+      ch.group.position.y = Math.max(0, ch.group.position.y + ch.vy * dt);
+      ch.vy -= 9 * dt;
+      ch.group.position.x += ch.vx * dt; ch.group.position.z += ch.vz * dt;
+      if (ch.flying <= 0) { ch.group.visible = false; ch.retarget = 2.5; }
+      continue;
+    }
+    if (!ch.group.visible) {
+      ch.retarget -= dt;
+      if (ch.retarget <= 0) {
+        // ayam baru muncul di tepi jalan
+        ch.group.visible = true;
+        ch.group.position.set((Math.random() - 0.5) * 8, 0, (Math.random() - 0.5) * 110);
+        ch.x = ch.group.position.x; ch.z = ch.group.position.z;
+        ch.heading = Math.random() * Math.PI * 2;
+      }
+      continue;
+    }
+    ch.retarget -= dt;
+    if (ch.retarget <= 0) { ch.heading = Math.random() * Math.PI * 2; ch.retarget = 1.5 + Math.random() * 2.5; }
+    ch.x += Math.sin(ch.heading) * ch.speed * dt;
+    ch.z += Math.cos(ch.heading) * ch.speed * dt;
+    if (Math.abs(ch.x) > 66) ch.heading = Math.PI - ch.heading;
+    if (Math.abs(ch.z) > 66) ch.heading = -ch.heading;
+    ch.group.position.set(ch.x, 0, ch.z);
+    ch.group.rotation.y = ch.heading;
+    const flap = Math.sin(t * 14 + ch.x) * 0.5;
+    ch.group.userData.wL.rotation.z = 0.3 + flap;
+    ch.group.userData.wR.rotation.z = -0.3 - flap;
+  }
+  // senja makin gelap + lampu menyala + bintang muncul
+  const dusk = 1 - S.timeLeft / TIME_LIMIT;   // 0 siang-senja -> 1 malam
+  const dim = 1 - dusk * 0.45;
+  sun.intensity = 2.4 * dim;
+  sunDisc.material.opacity = Math.max(0.15, 0.95 - dusk * 0.7);
+  sunDisc.position.y = 14 - dusk * 8;
+  starMat.opacity = Math.max(0, (dusk - 0.55) / 0.45) * 0.9;
+  const lampOn = dusk > 0.35 ? Math.min(1, (dusk - 0.35) * 3) : 0;
+  for (const l of lampPosts) { l.bulbMat.emissiveIntensity = lampOn * 2.2; l.glow.material.opacity = lampOn * 0.55; }
+  for (const h of houses) h.winMat.emissiveIntensity = lampOn * 1.6;
+  updateParticles(dt);
+  updateFireflies(t, dt);
+
+  // --- idle di menu: sepeda diam, pengendara melihat-lihat ---
+  if (S.mode === 'menu') {
+    riderHead.rotation.y = Math.sin(t * 0.5) * 0.5;
+    return;
+  }
+  if (S.mode !== 'playing') return;
+
+  // --- hit-stop ---
+  let sdt = dt;
+  if (now < S.hitStopUntil) sdt = dt * 0.06;
+
+  // --- kemudi + kayuh ---
+  const left = keys['arrowleft'] || keys['a'];
+  const right = keys['arrowright'] || keys['d'];
+  const pedal = keys['arrowup'] || keys['w'];
+  const brake = keys['arrowdown'] || keys['s'];
+  const steerX = (left ? -1 : 0) + (right ? 1 : 0) + (touch.active ? touch.dx : 0);
+  // Kiri (steerX -1) -> yaw naik -> belok ke kiri (maju -Z, kiri = -X)
+  S.yaw -= steerX * TURN_RATE * sdt * (0.45 + 0.55 * Math.min(1, S.speed / PEDAL_SPEED));
+
+  // --- genjot (boost) ---
+  const wantBoost = keys['shift'] || keys[' '] || touch.boost;
+  S.boosting = wantBoost && S.boost > 0.05;
+  if (S.boosting) S.boost = Math.max(0, S.boost - sdt * 0.45);
+  else S.boost = Math.min(1, S.boost + sdt * 0.22);
+  let targetSpeed = CRUISE_SPEED;
+  if (pedal || (touch.active && touch.dy < -0.25)) targetSpeed = PEDAL_SPEED;
+  if (brake || (touch.active && touch.dy > 0.4)) targetSpeed = MIN_SPEED;
+  if (S.boosting) targetSpeed = BOOST_SPEED;
+  S.speed += (targetSpeed - S.speed) * Math.min(1, sdt * 2.5);
+
+  // --- gerak ---
+  const fwd = forwardVec();
+  bike.position.addScaledVector(fwd, S.speed * sdt);
+  // batas desa: putar balik
+  const rr = Math.hypot(bike.position.x, bike.position.z);
+  if (rr > GROUND_R) {
+    bike.position.x *= GROUND_R / rr; bike.position.z *= GROUND_R / rr;
+    S.yaw += Math.PI;
+    toast('↩ Ujung desa — putar balik!');
+  }
+  // rumah: dorong keluar (tidak bisa menembus dinding)
+  for (const h of houses) {
+    const dx = bike.position.x - h.x, dz = bike.position.z - h.z;
+    if (Math.abs(dx) < 3.6 && Math.abs(dz) < 3.1) {
+      const pushX = (3.6 - Math.abs(dx)) * Math.sign(dx || 1);
+      const pushZ = (3.1 - Math.abs(dz)) * Math.sign(dz || 1);
+      if (Math.abs(pushX) < Math.abs(pushZ)) bike.position.x += pushX; else bike.position.z += pushZ;
+      S.speed = Math.min(S.speed, 5);
+    }
+  }
+  // orientasi sepeda: yaw + miring saat belok
+  bike.rotation.set(0, S.yaw, 0);
+  bike.rotation.z = THREE.MathUtils.clamp(-steerX * 0.14, -0.18, 0.18);
+  // animasi kayuh: roda berputar, engkol berputar, kaki mengikuti pedal
+  const spin = S.speed * sdt / 0.55;
+  wheelF.rotation.x += spin; wheelR.rotation.x += spin;
+  crankAngle += spin * 0.9;
+  if (!bike.userData.glbHero) {
+    crankL.rotation.z = crankAngle; crankR.rotation.z = crankAngle + Math.PI;
+    const cx = 0, cy = 0.55, cz = 0.05, r = 0.34;
+    const aL = crankAngle, aR = crankAngle + Math.PI;
+    aimLeg(legL, -0.14, 1.28, 0.3, -0.12, cy + Math.sin(aL) * r, cz + Math.cos(aL) * r);
+    aimLeg(legR, 0.14, 1.28, 0.3, 0.12, cy + Math.sin(aR) * r, cz + Math.cos(aR) * r);
+    riderTorso.rotation.x = S.boosting ? 0.12 : 0;
+    riderTorso.position.y = Math.sin(t * 9) * 0.012 * Math.min(1, S.speed / PEDAL_SPEED);
+  }
+  // debu di roda belakang saat melaju di jalan tanah
+  dustAccum += sdt * S.speed;
+  if (dustAccum > 2.2 && S.speed > 5) {
+    dustAccum = 0;
+    _tmpV.copy(bike.position).addScaledVector(fwd, 0.7); _tmpV.y = 0.25;
+    spawnBurst(_tmpV, 0xc9a06a, 2, 1.2, 1.5);
+  }
+
+  // --- timer senja ---
+  S.timeLeft -= sdt; S.elapsed += sdt;
+  if (S.timeLeft <= 0) { S.timeLeft = 0; updateHUD(); endGame(false, 'time'); return; }
+
+  // --- ambil paket di pos ---
+  for (const p of pickups) {
+    if (p.state !== 0) continue;
+    if (Math.hypot(bike.position.x - p.x, bike.position.z - p.z) < 3.2) {
+      p.state = 1; p.box.visible = false; p.glow.visible = false;
+      S.carried += 1; S.score += PICKUP_POINTS;
+      _tmpV.set(p.x, 1.5, p.z);
+      spawnBurst(_tmpV, 0xffd166, 22, 7);
+      sfx.pickup(); popAt(_tmpV, '+100');
+      toast(`📦 Paket ${HOUSE_NAMES[p.houseIndex]} diambil! Antar ke rumah ${HOUSE_NAMES[p.houseIndex]}!`, 2200);
+    }
+  }
+
+  // --- antar ke rumah (menang bila semua terkirim) ---
+  for (const p of pickups) {
+    if (p.state !== 1) continue;
+    const h = houses[p.houseIndex];
+    if (Math.hypot(bike.position.x - h.x, bike.position.z - h.z) < 5.2) {
+      p.state = 2; S.carried -= 1; S.delivered += 1; S.score += DELIVERY_POINTS;
+      h.delivered = true;
+      if (h.lamp) h.lamp.visible = false;
+      if (h.group.userData.glow) h.group.userData.glow.visible = false;
+      _tmpV.set(h.x, 2, h.z);
+      spawnBurst(_tmpV, 0x2a9d8f, 30, 8);
+      sfx.deliver(); popAt(_tmpV, '+300');
+      if (S.delivered === PACKAGE_TOTAL) {
+        const bonus = Math.ceil(S.timeLeft) * TIME_BONUS_PER_SEC;
+        S.score += 500 + bonus;
+        endGame(true);
+        return;
+      }
+      toast(`✅ Paket ${h.name} terkirim! (${S.delivered}/${PACKAGE_TOTAL})`);
+    }
+  }
+
+  // --- rintangan ---
+  // lubang: berbahaya hanya bila melaju kencang — pelan-pelan aman
+  for (const hole of potholes) {
+    if (Math.hypot(bike.position.x - hole.x, bike.position.z - hole.z) < hole.r && S.speed > 6) {
+      damageObstacle('hole');
+      break;
+    }
+  }
+  if (S.mode !== 'playing') return;
+  for (const c of carts) {
+    if (Math.hypot(bike.position.x - c.x, bike.position.z - c.z) < 2.6) { damageObstacle('cart'); break; }
+  }
+  if (S.mode !== 'playing') return;
+  for (const ch of chickens) {
+    if (!ch.group.visible || ch.flying > 0) continue;
+    if (Math.hypot(bike.position.x - ch.x, bike.position.z - ch.z) < 1.5) {
+      // ayam terbang kabur
+      ch.flying = 1.1; ch.vy = 4.5;
+      const away = Math.atan2(bike.position.x - ch.x, bike.position.z - ch.z);
+      ch.vx = Math.sin(away + Math.PI) * 3; ch.vz = Math.cos(away + Math.PI) * 3;
+      sfx.cluck();
+      damageObstacle('chicken');
+      break;
+    }
+  }
+  if (S.mode !== 'playing') return;
+
+  updateHUD();
+  if (S.timeLeft <= 10 && Math.ceil(S.timeLeft) !== Math.ceil(S.timeLeft + sdt)) sfx.bell();
+}
+
+// --- chase camera dengan trauma shake ---
+function updateCamera(dt, now) {
+  if (window.__camOverride) {
+    camera.position.set(...window.__camOverride.pos);
+    camera.lookAt(new THREE.Vector3(...window.__camOverride.look));
+    return;
+  }
+  const fwd = forwardVec();
+  const ideal = camTarget.copy(bike.position).addScaledVector(fwd, -8.5).add(new THREE.Vector3(0, 3.4, 0));
+  camPos.lerp(ideal, 1 - Math.pow(0.001, dt));
+  const look = bike.position.clone().addScaledVector(fwd, 6);
+  look.y += 1.2;
+  if (S.trauma > 0) {
+    S.trauma = Math.max(0, S.trauma - 1.3 * dt);
+    const sh = S.trauma * S.trauma;
+    shakeT += dt * 31;
+    camPos.x += 0.7 * sh * Math.sin(shakeT * 1.7);
+    camPos.y += 0.5 * sh * Math.sin(shakeT * 2.3);
+    camPos.z += 0.7 * sh * Math.sin(shakeT * 1.1);
+  }
+  camera.position.copy(camPos);
+  camera.lookAt(look);
+}
+
+renderer.setAnimationLoop(() => {
+  timer.update();
+  const dt = Math.min(Math.max(timer.getDelta(), 0), 0.1);
+  const now = performance.now() / 1000;
+  update(dt, now);
+  updateCamera(dt, now);
+  updateArrow();
+  renderer.render(scene, camera);
+  adaptiveQuality(now);
+  if (!window.__ready) { window.__ready = true; document.getElementById('loading').classList.add('hidden'); }
+});
+
+// ---------- Adaptive quality ----------
+let qualityLevel = 0; // 0 penuh, 1 sedang, 2 rendah
+let _qAccum = 0, _qFrames = 0, _qLast = performance.now(), _qWindowStart = performance.now();
+function adaptiveQuality(nowSec) {
+  const nowMs = nowSec * 1000;
+  _qAccum += Math.max(0, nowMs - _qLast) / 1000; _qLast = nowMs; _qFrames++;
+  if (nowMs - _qWindowStart < 3000 || _qFrames < 10) return;
+  const avgFps = _qFrames / (_qAccum || 1);
+  _qAccum = 0; _qFrames = 0; _qWindowStart = nowMs;
+  if (avgFps >= 15 || qualityLevel >= 2) return;
+  qualityLevel++;
+  if (qualityLevel === 1) {
+    renderer.setPixelRatio(1);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    sun.shadow.mapSize.set(1024, 1024);
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    console.log('[quality] medium: pixelRatio 1, shadow 1024 (avg FPS ' + avgFps.toFixed(1) + ')');
+  } else {
+    renderer.shadowMap.enabled = false;
+    scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
+    console.log('[quality] low: shadows off (avg FPS ' + avgFps.toFixed(1) + ')');
+  }
+}
+
+// ---------- Resize ----------
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ---------- Debug / test API (dipakai playtest otomatis saja) ----------
+window.__game = {
+  get state() { return { ...S, mode: S.mode }; },
+  get bikePos() { return bike.position.toArray(); },
+  get yaw() { return S.yaw; },
+  get pickups() { return pickups.map((p) => ({ x: p.x, z: p.z, houseIndex: p.houseIndex, state: p.state })); },
+  get houses() { return houses.map((h) => ({ x: h.x, z: h.z, name: h.name, delivered: h.delivered })); },
+  get obstacles() {
+    return {
+      holes: potholes.map((h) => ({ x: h.x, z: h.z, r: h.r })),
+      carts: carts.map((c) => ({ x: c.x, z: c.z, speed: c.speed })),
+      chickens: chickens.filter((c) => c.group.visible && c.flying <= 0).map((c) => ({ x: c.x, z: c.z })),
+    };
+  },
+  get renderer() { return renderer; },
+  start: startGame,
+  setYaw(yaw) { S.yaw = yaw; },
+  setTime(s) { S.timeLeft = s; },
+  setHearts(n) { S.hearts = n; updateHUD(); },
+  teleport(x, z) { bike.position.set(x, 0, z); },
+  damage() { S.invulnUntil = 0; damageObstacle('test'); },
+  deliverAll() {
+    // Untuk win-shot: tandai semua paket terkirim lalu picu kemenangan
+    for (const p of pickups) { if (p.state !== 2) { p.state = 2; if (p.state === 1) S.carried -= 1; } }
+    S.delivered = PACKAGE_TOTAL; S.carried = 0;
+    for (const h of houses) h.delivered = true;
+    updateHUD();
+    if (S.mode === 'playing') { S.score += 500 + Math.ceil(S.timeLeft) * TIME_BONUS_PER_SEC; endGame(true); }
+  },
+};
+window.addEventListener('error', (e) => { window.__pageError = (window.__pageError || '') + e.message + '\n'; });
+
+// ---------- Boot ----------
+setBest();
+showScreen('menu');
+updateHUD();
+// ?shot=play → langsung masuk permainan (untuk screenshot/cover, bukan shot menu)
+if (new URLSearchParams(location.search).has('shot')) {
+  setTimeout(() => { if (S.mode === 'menu') startGame(); }, 600);
+}
+Object.assign(window, { renderer, scene });
+</script>
+</body>
+</html>
