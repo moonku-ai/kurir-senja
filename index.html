@@ -127,7 +127,7 @@
        antar ke <b>rumah-rumah</b> sebelum malam tiba. Hati-hati <b>lubang</b>,
        <b>gerobak</b>, dan <b>ayam menyeberang</b>!</p>
     <div class="keys">
-      <b>W A S D</b> / <b>← ↑ ↓ →</b> belok &amp; kayuh &nbsp;·&nbsp; <b>Shift</b> / <b>Spasi</b> genjot<br>
+      <b>W A S D</b> / <b>← ↑ ↓ →</b> belok &amp; kayuh &nbsp;·&nbsp; <b>↓</b> rem / mundur bila berhenti &nbsp;·&nbsp; <b>Shift</b> / <b>Spasi</b> genjot<br>
       <b>Esc</b> jeda &nbsp;·&nbsp; <b>M</b> bisukan &nbsp;·&nbsp; 📱 sentuh: stik kiri untuk belok, tombol GENJOT
     </div>
     <button class="btn" id="btn-start">▶ &nbsp;MULAI ANTAR</button>
@@ -190,7 +190,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const TIME_LIMIT = 150;         // detik sampai malam tiba
 const PACKAGE_TOTAL = 6;
 const MAX_HEARTS = 3;
-const CRUISE_SPEED = 8, PEDAL_SPEED = 13, BOOST_SPEED = 19, MIN_SPEED = 3;
+const CRUISE_SPEED = 8, PEDAL_SPEED = 13, BOOST_SPEED = 19;
 const TURN_RATE = 2.1;
 const GROUND_R = 68;            // batas desa (jari-jari playable)
 const PICKUP_POINTS = 100, DELIVERY_POINTS = 300, TIME_BONUS_PER_SEC = 10;
@@ -887,7 +887,7 @@ function currentTarget() {
   return best;
 }
 function updateHUD() {
-  hudScore.innerHTML = `SKOR ${S.score}<small>📦 Paket ${S.delivered} / ${PACKAGE_TOTAL} · dibawa ${S.carried}</small>`;
+  hudScore.innerHTML = `SKOR ${S.score}<small>📦 ${S.delivered}/6 · bawa ${S.carried}</small>`;
   hudTimer.textContent = '🌇 ' + fmtTime(S.timeLeft);
   hudTimer.classList.toggle('low', S.timeLeft <= 30 && S.mode === 'playing');
   hudHearts.textContent = '❤'.repeat(S.hearts) + '🖤'.repeat(MAX_HEARTS - S.hearts);
@@ -1113,8 +1113,10 @@ function update(dt, now) {
   const pedal = keys['arrowup'] || keys['w'];
   const brake = keys['arrowdown'] || keys['s'];
   const steerX = (left ? -1 : 0) + (right ? 1 : 0) + (touch.active ? touch.dx : 0);
+  // Mundur (kecepatan < 0) membalik arah kemudi, seperti kendaraan sungguhan
+  const reverseSign = S.speed < -0.1 ? -1 : 1;
   // Kiri (steerX -1) -> yaw naik -> belok ke kiri (maju -Z, kiri = -X)
-  S.yaw -= steerX * TURN_RATE * sdt * (0.45 + 0.55 * Math.min(1, S.speed / PEDAL_SPEED));
+  S.yaw -= steerX * reverseSign * TURN_RATE * sdt * (0.45 + 0.55 * Math.min(1, Math.abs(S.speed) / PEDAL_SPEED));
 
   // --- genjot (boost) ---
   const wantBoost = keys['shift'] || keys[' '] || touch.boost;
@@ -1123,7 +1125,10 @@ function update(dt, now) {
   else S.boost = Math.min(1, S.boost + sdt * 0.22);
   let targetSpeed = CRUISE_SPEED;
   if (pedal || (touch.active && touch.dy < -0.25)) targetSpeed = PEDAL_SPEED;
-  if (brake || (touch.active && touch.dy > 0.4)) targetSpeed = MIN_SPEED;
+  // Rem: berhenti penuh (target 0); bila sudah hampir berhenti dan rem tetap
+  // ditahan, mundur (target -4,5). Tanpa target 0, kecepatan asimtot di 3 dan
+  // kondisi mundur (<= 0,5) tidak pernah tercapai.
+  if (brake || (touch.active && touch.dy > 0.4)) targetSpeed = S.speed <= 0.5 ? -4.5 : 0;
   if (S.boosting) targetSpeed = BOOST_SPEED;
   S.speed += (targetSpeed - S.speed) * Math.min(1, sdt * 2.5);
 
@@ -1278,27 +1283,37 @@ renderer.setAnimationLoop(() => {
 });
 
 // ---------- Adaptive quality ----------
+// Jendela 5 detik: bila FPS rata-rata < 15, turunkan kualitas. Diukur dari frame
+// yang benar-benar ter-render, jadi tetap jalan walau FPS sangat rendah (jendela
+// 3 detik + syarat min 10 frame membuat governor kelaparan di bawah ~3 FPS).
 let qualityLevel = 0; // 0 penuh, 1 sedang, 2 rendah
 let _qAccum = 0, _qFrames = 0, _qLast = performance.now(), _qWindowStart = performance.now();
-function adaptiveQuality(nowSec) {
-  const nowMs = nowSec * 1000;
-  _qAccum += Math.max(0, nowMs - _qLast) / 1000; _qLast = nowMs; _qFrames++;
-  if (nowMs - _qWindowStart < 3000 || _qFrames < 10) return;
-  const avgFps = _qFrames / (_qAccum || 1);
-  _qAccum = 0; _qFrames = 0; _qWindowStart = nowMs;
-  if (avgFps >= 15 || qualityLevel >= 2) return;
-  qualityLevel++;
-  if (qualityLevel === 1) {
+function applyQualityLevel(level) {
+  if (level === 1) {
     renderer.setPixelRatio(1);
     renderer.setSize(window.innerWidth, window.innerHeight);
     sun.shadow.mapSize.set(1024, 1024);
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
-    console.log('[quality] medium: pixelRatio 1, shadow 1024 (avg FPS ' + avgFps.toFixed(1) + ')');
-  } else {
+  } else if (level >= 2) {
     renderer.shadowMap.enabled = false;
     scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
-    console.log('[quality] low: shadows off (avg FPS ' + avgFps.toFixed(1) + ')');
   }
+}
+function adaptiveQuality(nowSec) {
+  const nowMs = nowSec * 1000;
+  _qAccum += Math.max(0, nowMs - _qLast) / 1000; _qLast = nowMs; _qFrames++;
+  if (nowMs - _qWindowStart < 5000) return;
+  const avgFps = _qFrames / (_qAccum || 1);
+  _qAccum = 0; _qFrames = 0; _qWindowStart = nowMs;
+  if (avgFps >= 15 || qualityLevel >= 2) return;
+  qualityLevel++;
+  applyQualityLevel(qualityLevel);
+  console.log('[quality] level ' + qualityLevel + ' (avg FPS ' + avgFps.toFixed(1) + ')');
+}
+// ?lowq → mulai dari kualitas sedang (untuk rekaman di software rendering)
+if (new URLSearchParams(location.search).has('lowq')) {
+  qualityLevel = 1; applyQualityLevel(1);
+  console.log('[quality] lowq: starting at level 1');
 }
 
 // ---------- Resize ----------
