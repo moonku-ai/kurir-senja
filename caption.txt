@@ -1,0 +1,11 @@
+Kurir Senja — Game Kurir Sepeda Desa Saat Senja | Meshy Z-Axis Awards #ad
+
+Jadi kurir sepeda di desa Indonesia saat senja! Ambil 6 paket di kantor pos, antar ke rumah berbendera warna sebelum malam. Hindari lubang, gerobak, dan ayam menyeberang. 🚲🌆
+
+Main gratis di sini: https://moonku-ai.github.io/kurir-senja/
+
+Kontrol: WASD/panah untuk kayuh & belok, Shift genjot, S rem/mundur. Di HP: joystick + tombol GENJOT.
+
+Game web 3D (three.js) — hero prosedural dulu, model 3D Meshy menyusul. Dibuat untuk Meshy Z-Axis Awards, track Gaming.
+
+#ZAxisAwards #ad @MeshyAI #KurirSenja #GameIndonesia #ThreeJS #MoonkuAI
